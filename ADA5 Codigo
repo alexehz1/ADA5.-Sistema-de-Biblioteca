@@ -1,0 +1,224 @@
+import models.*;
+import services.BibliotecaService;
+
+import java.util.List;
+import java.util.Scanner;
+
+public class Main {
+
+    private static final BibliotecaService servicio = new BibliotecaService();
+    private static final Scanner scanner = new Scanner(System.in);
+
+    public static void main(String[] args) {
+        System.out.println("   SISTEMA DE BIBLIOTECA UNIVERSITARIA  ");
+
+
+        boolean ejecutando = true;
+        while (ejecutando) {
+            mostrarMenu();
+            int opcion = leerEntero("Seleccione una opcion: ");
+            System.out.println();
+
+            switch (opcion) {
+                case 1 -> registrarMaterial();
+                case 2 -> registrarUsuario();
+                case 3 -> prestarMaterial();
+                case 4 -> devolverMaterial();
+                case 5 -> consultarDisponibles();
+                case 6 -> verHistorial();
+                case 7 -> {
+                    System.out.println("Hasta pronto.");
+                    ejecutando = false;
+                }
+                default -> System.out.println("Opcion invalida. Intente de nuevo.");
+            }
+
+            if (ejecutando) {
+                System.out.print("\nPresione ENTER para continuar...");
+                scanner.nextLine();
+                System.out.println();
+            }
+        }
+        scanner.close();
+    }
+
+    // ── Menu ──────────────────────────────────────────────────────────────
+    private static void mostrarMenu() {
+
+        System.out.println("  1. Registrar material");
+        System.out.println("  2. Registrar usuario");
+        System.out.println("  3. Prestar material");
+        System.out.println("  4. Devolver material");
+        System.out.println("  5. Consultar materiales disponibles");
+        System.out.println("  6. Ver historial de transacciones");
+        System.out.println("  7. Salir");
+
+    }
+
+    // ── Opcion 1: Registrar material ──────────────────────────────────────
+    private static void registrarMaterial() {
+        System.out.println("=== REGISTRAR MATERIAL ===");
+        System.out.println("1. Libro   2. Revista   3. Tesis");
+        int tipo = leerEntero("Tipo: ");
+
+        String id     = leerTexto("ID       : ");
+        String titulo = leerTexto("Titulo   : ");
+        String autor  = leerTexto("Autor    : ");
+        int    anio   = leerEntero("Anio     : ");
+
+        MaterialBiblioteca material = null;
+
+        switch (tipo) {
+            case 1 -> {
+                String isbn      = leerTexto("ISBN     : ");
+                String editorial = leerTexto("Editorial: ");
+                int paginas      = leerEntero("Paginas  : ");
+                material = new Libro(id, titulo, autor, anio, isbn, editorial, paginas);
+            }
+            case 2 -> {
+                String issn        = leerTexto("ISSN         : ");
+                int edicion        = leerEntero("Edicion      : ");
+                String periodicidad = leerTexto("Periodicidad : ");
+                material = new Revista(id, titulo, autor, anio, issn, edicion, periodicidad);
+            }
+            case 3 -> {
+                String programa    = leerTexto("Programa    : ");
+                String universidad = leerTexto("Universidad : ");
+                String asesor      = leerTexto("Asesor      : ");
+                String grado       = leerTexto("Grado       : ");
+                String sala        = leerTexto("Sala        : ");
+                material = new Tesis(id, titulo, autor, anio,
+                        programa, universidad, asesor, grado, sala);
+            }
+            default -> {
+                System.out.println("Tipo invalido.");
+                return;
+            }
+        }
+
+        if (servicio.registrarMaterial(material)) {
+            System.out.println("Material registrado correctamente.");
+            material.mostrarInfo();
+        }
+    }
+
+    // ── Opcion 2: Registrar usuario ───────────────────────────────────────
+    private static void registrarUsuario() {
+        System.out.println("=== REGISTRAR USUARIO ===");
+        String id      = leerTexto("ID     : ");
+        String nombre  = leerTexto("Nombre : ");
+        String email   = leerTexto("Email  : ");
+        System.out.println("1. Estudiante   2. Docente   3. Administrativo");
+        int tipoNum    = leerEntero("Tipo   : ");
+        String tipo    = switch (tipoNum) {
+            case 2  -> "Docente";
+            case 3  -> "Administrativo";
+            default -> "Estudiante";
+        };
+        String carrera = leerTexto("Carrera: ");
+
+        Usuario usuario = new Usuario(id, nombre, email, tipo, carrera);
+        if (servicio.registrarUsuario(usuario)) {
+            System.out.println("Usuario registrado correctamente.");
+            usuario.mostrarInfo();
+        }
+    }
+
+    // ── Opcion 3: Prestar material ────────────────────────────────────────
+    private static void prestarMaterial() {
+        System.out.println("=== PRESTAR MATERIAL ===");
+        mostrarResumenMateriales(servicio.obtenerDisponibles());
+        mostrarResumenUsuarios();
+
+        String materialId = leerTexto("ID del material: ");
+        String usuarioId  = leerTexto("ID del usuario : ");
+
+        if (servicio.prestarMaterial(materialId, usuarioId)) {
+            System.out.println("Prestamo realizado correctamente.");
+        }
+    }
+
+    // ── Opcion 4: Devolver material ───────────────────────────────────────
+    private static void devolverMaterial() {
+        System.out.println("=== DEVOLVER MATERIAL ===");
+        mostrarResumenUsuarios();
+
+        String usuarioId  = leerTexto("ID del usuario : ");
+        String materialId = leerTexto("ID del material: ");
+
+        if (servicio.devolverMaterial(materialId, usuarioId)) {
+            System.out.println("Devolucion registrada correctamente.");
+        }
+    }
+
+    // ── Opcion 5: Consultar disponibles ──────────────────────────────────
+    private static void consultarDisponibles() {
+        System.out.println("=== MATERIALES DISPONIBLES ===");
+        List<MaterialBiblioteca> disponibles = servicio.obtenerDisponibles();
+
+        if (disponibles.isEmpty()) {
+            System.out.println("No hay materiales disponibles.");
+            return;
+        }
+
+        System.out.println("Total: " + disponibles.size()
+                + " de " + servicio.obtenerTodos().size());
+        System.out.println();
+
+        for (MaterialBiblioteca m : disponibles) {
+            m.mostrarInfo(); // polimorfismo
+            System.out.println();
+        }
+    }
+
+    // ── Opcion 6: Historial ───────────────────────────────────────────────
+    private static void verHistorial() {
+        System.out.println("=== HISTORIAL DE TRANSACCIONES ===");
+        List<Transaccion> historial = servicio.obtenerHistorial();
+
+        if (historial.isEmpty()) {
+            System.out.println("No hay transacciones registradas.");
+            return;
+        }
+
+        for (Transaccion t : historial) {
+            t.mostrarTransaccion();
+        }
+        System.out.println("Total: " + historial.size() + " transacciones.");
+    }
+
+    // ── Helpers de presentacion ───────────────────────────────────────────
+    private static void mostrarResumenMateriales(List<MaterialBiblioteca> lista) {
+        System.out.println("Materiales disponibles:");
+        for (MaterialBiblioteca m : lista) {
+            System.out.printf("  %-6s [%-8s] %s%n", m.getId(), m.getTipo(), m.getTitulo());
+        }
+        System.out.println();
+    }
+
+    private static void mostrarResumenUsuarios() {
+        System.out.println("Usuarios:");
+        for (Usuario u : servicio.obtenerUsuarios()) {
+            System.out.printf("  %-6s %-25s Prestamos: %d%n",
+                    u.getId(), u.getNombre(), u.getCantidadPrestamos());
+        }
+        System.out.println();
+    }
+
+    // ── Helpers de entrada ────────────────────────────────────────────────
+    private static String leerTexto(String prompt) {
+        System.out.print(prompt);
+        return scanner.nextLine().trim();
+    }
+
+    private static int leerEntero(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            try {
+                return Integer.parseInt(scanner.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Ingrese un numero valido.");
+            }
+        }
+    }
+}
